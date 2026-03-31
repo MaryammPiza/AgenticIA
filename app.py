@@ -1,64 +1,31 @@
-
 import json
 import os
 import boto3
 import streamlit as st 
 from dotenv import load_dotenv
+from streamlit_local_storage import LocalStorage
 
 from promts import SYSTEM_PROMPT, WELCOME_MESSAGE
 
-# Configuración inicial
+# -----------------------------
+# CONFIGURACIÓN
+# -----------------------------
 load_dotenv()
+localS = LocalStorage()
 
-
-if not st.user.get("is_logged_in", False):
-    st.title("AWS Cloud Practitioner Assistant")
-    st.write("Bienvenido. Para acceder al material de estudio y al chat, por favor inicia sesión.")
-    
-    if st.button("Iniciar sesión con Keycloak", type="primary"):
-        st.login("keycloak")
-    st.stop() 
-
-
-
-st.set_page_config(page_title="AWS Assistant")
-st.sidebar.title(f"Hola, {st.user.name}")
 st.set_page_config(
     page_title="AWS Cloud Practitioner Assistant",
     layout="centered",
 )
-if st.sidebar.button("Cerrar Sesión"):
-    st.logout()
-
 
 st.title("AWS Cloud Practitioner Assistant")
 st.caption("Especializado en la certificación CLF-C02")
 st.markdown("---")
 
-HISTORY_FILE = "historial_chat.json"
-
-
-# Helpers
-
-def cargar_historial() -> list:
-    """Carga el historial de chat desde disco."""
-    if os.path.exists(HISTORY_FILE):
-        try:
-            with open(HISTORY_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except (json.JSONDecodeError, OSError):
-            return []
-    return []
-
-
-def guardar_historial(messages: list) -> None:
-    """Persiste el historial de chat en disco."""
-    with open(HISTORY_FILE, "w", encoding="utf-8") as f:
-        json.dump(messages, f, ensure_ascii=False, indent=2)
-
-
+# -----------------------------
+# BEDROCK CLIENT
+# -----------------------------
 def get_bedrock_client():
-    """Retorna un cliente de Amazon Bedrock Runtime configurado."""
     return boto3.client(
         "bedrock-runtime",
         region_name=os.getenv("AWS_REGION"),
@@ -67,50 +34,93 @@ def get_bedrock_client():
         aws_session_token=os.getenv("AWS_SESSION_TOKEN"),
     )
 
-
 def invocar_modelo(user_prompt: str) -> str:
-    """Llama al modelo en Bedrock y retorna la respuesta como string."""
     client = get_bedrock_client()
+
     body = json.dumps({
+        "anthropic_version": "bedrock-2023-05-31",
         "messages": [
-            {"role": "user", "content": f"{SYSTEM_PROMPT}\n\nUsuario: {user_prompt}"}
+            {
+                "role": "user",
+                "content": f"{SYSTEM_PROMPT}\n\nUsuario: {user_prompt}"
+            }
         ],
         "max_tokens": 1024,
-        "temperature": 1.0,
+        "temperature": 0.7,
     })
+
     response = client.invoke_model(
         modelId=os.getenv("MODEL_ID"),
         contentType="application/json",
         accept="application/json",
         body=body,
     )
+
     response_body = json.loads(response["body"].read())
 
+    # Claude (Anthropic)
+    if "content" in response_body and isinstance(response_body["content"], list):
+        texts = [
+            block["text"]
+            for block in response_body["content"]
+            if block.get("type") == "text"
+        ]
+        return "\n\n".join(texts).strip()
+
+    # Otros formatos
     if "choices" in response_body:
         return response_body["choices"][0]["message"]["content"].strip()
+
     if "outputs" in response_body:
         return response_body["outputs"][0]["text"].strip()
+
     if "completion" in response_body:
         return response_body["completion"].strip()
+
     return str(response_body)
 
-
-# Estado de sesión
+# -----------------------------
+# HISTORIAL (LOCAL STORAGE)
+# -----------------------------
 if "messages" not in st.session_state:
-    st.session_state.messages = cargar_historial()
+    saved = localS.getItem("chat_history")
 
-# Mensaje de bienvenida si no hay historial
+    if saved:
+        st.session_state.messages = saved
+    else:
+        st.session_state.messages = []
+
+# -----------------------------
+# BOTÓN LIMPIAR
+# -----------------------------
+if st.sidebar.button("🗑️ Limpiar historial"):
+    st.session_state.messages = []
+    localS.deleteItem("chat_history")
+    st.rerun()
+
+# -----------------------------
+# MENSAJE BIENVENIDA
+# -----------------------------
 if not st.session_state.messages:
     st.chat_message("assistant").markdown(WELCOME_MESSAGE)
 
-# Mostrar historial
+# -----------------------------
+# MOSTRAR HISTORIAL
+# -----------------------------
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-
+# -----------------------------
+# INPUT USUARIO
+# -----------------------------
 if user_input := st.chat_input("Escribe tu pregunta sobre AWS Cloud Practitioner..."):
-    st.session_state.messages.append({"role": "user", "content": user_input})
+    
+    st.session_state.messages.append({
+        "role": "user",
+        "content": user_input
+    })
+
     with st.chat_message("user"):
         st.markdown(user_input)
 
@@ -118,11 +128,20 @@ if user_input := st.chat_input("Escribe tu pregunta sobre AWS Cloud Practitioner
         with st.spinner("Pensando..."):
             try:
                 answer = invocar_modelo(user_input)
+
                 st.markdown(answer)
-                st.session_state.messages.append({"role": "assistant", "content": answer})
-                guardar_historial(st.session_state.messages)
+
+                st.session_state.messages.append({
+                    "role": "assistant",
+                    "content": answer
+                })
+
+                # 🔥 GUARDAR EN LOCAL STORAGE
+                localS.setItem("chat_history", st.session_state.messages)
+
             except boto3.exceptions.Boto3Error as e:
                 st.error(f"Error de AWS: {e}")
-                st.info("Verifica tus credenciales y que tengas acceso habilitado a Bedrock.")
-            except Exception as e:  # noqa: BLE001
+                st.info("Verifica tus credenciales y acceso a Bedrock.")
+
+            except Exception as e:
                 st.error(f"Error inesperado: {e}")

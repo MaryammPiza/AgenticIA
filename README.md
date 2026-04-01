@@ -1,4 +1,4 @@
-# ☁️ AWS Cloud Practitioner Assistant
+# AWS Cloud Practitioner Assistant
 
 Chatbot conversacional especializado **exclusivamente** en la certificación **AWS Cloud Practitioner (CLF-C02)**. Construido con Streamlit y Amazon Bedrock (modelo Mistral), diseñado para estudiantes que se preparan para rendir el examen oficial de AWS.
 

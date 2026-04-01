@@ -34,17 +34,28 @@ def get_bedrock_client():
         aws_session_token=os.getenv("AWS_SESSION_TOKEN"),
     )
 
-def invocar_modelo(user_prompt: str) -> str:
+def invocar_modelo(messages) -> str:
     client = get_bedrock_client()
+
+    # Construir el historial para el modelo, sin incluir 'system' como rol
+    model_messages = []
+    for i, msg in enumerate(messages):
+        if msg["role"] in ("user", "assistant"):
+            # Al primer mensaje de usuario, anteponer el SYSTEM_PROMPT
+            if i == 0 and msg["role"] == "user":
+                model_messages.append({
+                    "role": "user",
+                    "content": f"{SYSTEM_PROMPT}\n\n{msg['content']}"
+                })
+            else:
+                model_messages.append({
+                    "role": msg["role"],
+                    "content": msg["content"]
+                })
 
     body = json.dumps({
         "anthropic_version": "bedrock-2023-05-31",
-        "messages": [
-            {
-                "role": "user",
-                "content": f"{SYSTEM_PROMPT}\n\nUsuario: {user_prompt}"
-            }
-        ],
+        "messages": model_messages,
         "max_tokens": 1024,
         "temperature": 0.7,
     })
@@ -115,7 +126,6 @@ for msg in st.session_state.messages:
 # INPUT USUARIO
 # -----------------------------
 if user_input := st.chat_input("Escribe tu pregunta sobre AWS Cloud Practitioner..."):
-    
     st.session_state.messages.append({
         "role": "user",
         "content": user_input
@@ -127,7 +137,8 @@ if user_input := st.chat_input("Escribe tu pregunta sobre AWS Cloud Practitioner
     with st.chat_message("assistant"):
         with st.spinner("Pensando..."):
             try:
-                answer = invocar_modelo(user_input)
+                # Pasar el historial completo de mensajes al modelo
+                answer = invocar_modelo(st.session_state.messages)
 
                 st.markdown(answer)
 

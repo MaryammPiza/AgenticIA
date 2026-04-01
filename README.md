@@ -1,6 +1,7 @@
 # AWS Cloud Practitioner Assistant
 
 Chatbot conversacional especializado **exclusivamente** en la certificación **AWS Cloud Practitioner (CLF-C02)**. Construido con Streamlit y Amazon Bedrock (modelo anthropic.claude-3-haiku), diseñado para estudiantes que se preparan para rendir el examen oficial de AWS.
+Chatbot conversacional especializado **exclusivamente** en la certificación **AWS Cloud Practitioner (CLF-C02)**. Construido con Streamlit y Amazon Bedrock (modelo anthropic.claude-3-haiku), diseñado para estudiantes que se preparan para rendir el examen oficial de AWS.
 
 ---
 
@@ -15,6 +16,7 @@ Este asistente se especializó en **Cloud Practitioner (CLF-C02)** por ser la ce
 | Componente | Tecnología |
 |---|---|
 | Frontend / UI | Streamlit |
+| LLM | modelo anthropic.claude-3-haiku (vía Amazon Bedrock) |
 | LLM | modelo anthropic.claude-3-haiku (vía Amazon Bedrock) |
 | SDK cloud | boto3 |
 | Variables de entorno | python-dotenv |
@@ -48,6 +50,7 @@ AWS_ACCESS_KEY_ID=tu_access_key
 AWS_SECRET_ACCESS_KEY=tu_secret_key
 AWS_SESSION_TOKEN=tu_session_token   # solo si usas credenciales temporales
 AWS_REGION=us-east-1
+MODEL_ID=anthropic.claude-3-haiku-20240307-v1:0
 MODEL_ID=anthropic.claude-3-haiku-20240307-v1:0
 ```
 

@@ -63,7 +63,7 @@ El bot tiene conocimiento profundo de cada dominio:
 | Componente | Tecnología |
 |---|---|
 | Frontend / UI | Streamlit |
-| LLM | Mistral Large (vía Amazon Bedrock) |
+| LLM | modelo anthropic.claude-3-haiku (vía Amazon Bedrock) |
 | SDK cloud | boto3 |
 | Variables de entorno | python-dotenv |
 | Contenedor | Docker (multi-stage build) |
@@ -136,5 +136,5 @@ El historial de conversación se guarda automáticamente en `historial_chat.json
 ## Requisitos previos
 
 - Cuenta de AWS con acceso habilitado a **Amazon Bedrock**
-- Acceso al modelo `mistral.mistral-large-3-675b-instruct` en la región configurada
+- Acceso al modelo `modelo anthropic.claude-3-haiku` en la región configurada
 - Python 3.11+ o Docker
